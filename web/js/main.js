@@ -133,7 +133,7 @@ function reagir(e) {
     case 'craque': son.jouer('craque', { v: .7, pan: borne((e.x - vue.cx) / 7, -1, 1) }); break;
     case 'brise': J('brise', { v: .8 }); J('ouf', { h }); vibrer(60); break;
     case 'charge': J('bouc', { v: .9 }); J('cri2', { v: .4, h }); dit(e.i, ['LE BOUC !'], 1, 1100); vibrer(60); break;
-    case 'objet': if (e.type === 'edelweiss') { J('fleur', { v: .55 }); } else { J('thermos', { v: .8 }); bandeau('Soupe chaude', 'Prises infinies et moufles brûlantes'); } break;
+    case 'objet': if (e.type === 'edelweiss') { J('fleur', { v: .55 }); } else { J('thermos', { v: .8 }); bandeau('Soupe chaude', 'Prises infinies', 1500); } break;
     case 'fige': J('gel', { v: .9 }); J('brr', { v: .4, h }); vibrer([80, 30, 120]); if (partie.g.some(b => !b.fige)) bandeau((noms[e.i] || P.nom) + ' est gelé', 'Remorquez-le hors de la Brume'); break;
     case 'degele': J('degel', { v: .9 }); bandeau('Dégelé !', noms[e.i] || P.nom, 1300); break;
     case 'tendue': if (e.v > 11) son.jouer('corde', { v: borne(e.v / 28, .15, .6) }); break;
@@ -212,7 +212,7 @@ function avancerDe(dt) {
     if (partie.fini) { if (mode === 'demo') return demo(); if (!enquete) ouvrirEnquete(); }
     if (mode === 'demo' && partie.t > 75) return demo();
   } else etat = histo[histo.length - 1];
-  if (!etat) return; const film = enquete && (enquete.phase === 'film' || enquete.phase === 'tampon'), f = enquete?.f; let o = { brume: etat.brume, dt: pause ? 0 : film ? dt * (enquete.phase === 'tampon' ? .12 : .5) : dt * ralenti, decal: ecran === 'titre' || ecran === 'perso' || ecran === 'salon' || ecran === 'ligne' ? .14 : ecran === 'verdict' ? .1 : mode === 'pouces' || mode === 'meme' ? .07 : .04 };
+  if (!etat) return; const film = enquete && (enquete.phase === 'film' || enquete.phase === 'tampon'), f = enquete?.f; let o = { brume: etat.brume, dt: pause ? 0 : film ? dt * (enquete.phase === 'tampon' ? .12 : .5) : dt * ralenti, decal: ecran === 'titre' || ecran === 'perso' || ecran === 'salon' || ecran === 'ligne' ? .20 : ecran === 'verdict' ? .1 : mode === 'pouces' || mode === 'meme' ? .07 : .04 };
   if (film) { const c = etat.g[f.i], pr = doux(-1.2, 0, enquete.tp - f.quand); o.cible = { x: c.x, y: c.y + .3 }; o.zoom = mel(15, 7.4, pr); o.visees = true; } vue.rendre(etat.g, o); placerBulles(); if (ecran === 'jeu') tableau(etat);
 }
 let tMus = 0, vAlt = -1; function tableau(e) {

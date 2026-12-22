@@ -23,7 +23,7 @@ export class Vue {
   }
   // prépare tous les programmes graphiques et les textures pendant l'écran de chargement
   chauffer(partie) {
-    const g = echauffement(), as = Object.keys(PERSOS).map((c, i) => { const a = new Grimpeur3D(this.scene, c, i); a.bloc.visible = a.trou.visible = a.langue.visible = true; a.g.position.set(i * 2 - 4, 4, 1); a.jauge.visible = true; return a; }); this.monter(partie, ['momo', 'zaza']); g.position.y = this.cy; this.scene.add(g); this.points.count = 1; const cull = []; g.traverse(o => { cull.push([o, o.frustumCulled]); o.frustumCulled = false; });
+    const g = echauffement(), as = Object.keys(PERSOS).map((c, i) => { const a = new Grimpeur3D(this.scene, c, i); a.bloc.visible = true; a.g.position.set(i * 2 - 4, 4, 1); a.jauge.visible = true; return a; }); this.monter(partie, ['momo', 'zaza']); g.position.y = this.cy; this.scene.add(g); this.points.count = 1; const cull = []; g.traverse(o => { cull.push([o, o.frustumCulled]); o.frustumCulled = false; });
     this.rendre(partie.g, { brume: this.cy - 6, dt: 1 / 60 }); this.points.count = 1; this.r.render(this.scene, this.cam); this.scene.remove(g); as.forEach(a => a.retirer()); this.demonter();
   }
   taille() {

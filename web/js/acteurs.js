@@ -1,6 +1,7 @@
 // Personnages, corde, accessoires et particules.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { avecBord, horloge, lum } from './decor.js';
 import { borne, mel, doux, hacher } from './hasard.js';
 import { R } from './partie.js';
@@ -42,34 +43,50 @@ const mMammouth = avecBord(new THREE.MeshStandardMaterial({ vertexColors: true, 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), BAS = new THREE.Vector3(0, -1, 0);
 const amort = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
+// Un personnage = une seule maille. Chaque pièce suit son os : un seul appel graphique au lieu de trente.
+const corpsPrets = {}, BLANC = new THREE.Color('#fff'), RIEN = new THREE.Matrix4().makeScale(0, 0, 0);
+function preparer(cle) {
+  if (corpsPrets[cle]) return corpsPrets[cle]; const P = PERSOS[cle], lot = [];
+  const ajoute = (geo, os, rug, { m, c, miroir } = {}) => {
+    const g = geo.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); if (m) g.applyMatrix4(m); const n = g.attributes.position.count;
+    if (!g.index) g.setIndex([...Array(n).keys()]); if (miroir) { const p = g.attributes.position, q = g.attributes.normal, d = g.index; for (let i = 0; i < n; i++) { p.setX(i, -p.getX(i)); q.setX(i, -q.getX(i)); } for (let i = 0; i < d.count; i += 3) { const t = d.getX(i); d.setX(i, d.getX(i + 2)); d.setX(i + 2, t); } }
+    const col = new Float32Array(n * 3), src = g.attributes.color, k = new THREE.Color(c || '#fff'); for (let i = 0; i < n; i++) { col[i * 3] = c ? k.r : src.getX(i); col[i * 3 + 1] = c ? k.g : src.getY(i); col[i * 3 + 2] = c ? k.b : src.getZ(i); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => g.attributes.normal.getComponent(Math.floor(i / 3), i % 3)), 3));
+    const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = g.attributes.position.getX(i); pos[i * 3 + 1] = g.attributes.position.getY(i); pos[i * 3 + 2] = g.attributes.position.getZ(i); } g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const ix = new Uint8Array(n * 4), w = new Float32Array(n * 4), r = new Float32Array(n); for (let i = 0; i < n; i++) { ix[i * 4] = os; w[i * 4] = 1; r[i] = rug; } g.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); g.setAttribute('aRug', new THREE.BufferAttribute(r, 1)); g.setIndex([...g.index.array]); lot.push(g);
+  };
+  const G = n => { let g; modeles['perso_' + cle][n].traverse(q => { if (q.isMesh) g ??= q.geometry; }); return g; }, S = (x, y, z) => new THREE.Matrix4().makeScale(x, y, z);
+  ajoute(G('corps'), 0, .78); ajoute(G('tete'), 1, .72);
+  [-1, 1].forEach((s, i) => { ajoute(G('manche'), 2 + i, .8); ajoute(G('moufle'), 4 + i, .8, { miroir: s > 0 }); ajoute(G('piolet'), 6 + i, .3); ajoute(G('jambe'), 8 + i, .8); ajoute(G('botte'), 10 + i, .7);
+    ajoute(gOeil, 12 + i, .22, { m: S(.128, .143, .080), c: '#ffffff' }); ajoute(gPup, 14 + i, .15, { m: S(.058, .066, .024), c: '#17121c' }); ajoute(gPup, 16 + i, .3, { m: S(.017, .019, .008), c: '#ffffff' }); ajoute(gSour, 18 + i, .8, { c: P.sourcil }); });
+  ajoute(gBouche, 20, .6, { c: '#4a1420' }); ajoute(gBouche, 21, .5, { c: '#ff6b7a' }); ajoute(gSourire, 22, .6, { c: '#4a1420' }); return corpsPrets[cle] = mergeGeometries(lot);
+}
 export class Grimpeur3D {
   constructor(scene, cle, i) {
-    this.scene = scene; this.cle = cle; this.i = i; const P = this.P = PERSOS[cle]; this.g = new THREE.Group(); this.corps = new THREE.Group(); this.g.add(this.corps); scene.add(this.g);
-    this.gel = { value: 0 }; this.eclat = { value: 0 }; const mats = {};
-    const prop = n => { const o = piece('perso_' + cle, n); o.traverse(q => { if (q.isMesh) { const k = q.material.uuid; mats[k] ??= (() => { const m = q.material.clone(); m.userData = { gel: this.gel, eclat: this.eclat }; return avecBord(m); })(); q.material = mats[k]; } }); return o; };
-    this.tronc = prop('corps'); this.corps.add(this.tronc);
-    this.tete = new THREE.Group(); this.tete.position.set(0, .40, 0); this.corps.add(this.tete); const t = prop('tete'); t.position.y = .33; this.tete.add(t);
+    this.scene = scene; this.cle = cle; this.i = i; const P = this.P = PERSOS[cle], O = () => new THREE.Bone(), os = Array.from({ length: 23 }, O); this.g = new THREE.Group(); this.corps = new THREE.Group(); this.g.add(this.corps); scene.add(this.g); this.gel = { value: 0 }; this.eclat = { value: 0 };
+    const mt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); mt.userData = { gel: this.gel, eclat: this.eclat }; avecBord(mt); const av = mt.onBeforeCompile; mt.onBeforeCompile = s => { av(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRug; varying float vRug;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRug=aRug;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRug;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vRug;'); }; mt.customProgramCacheKey = () => 'perso';
+    this.maille = new THREE.SkinnedMesh(preparer(cle), mt); this.maille.frustumCulled = false; this.maille.castShadow = this.maille.receiveShadow = true; this.maille.bind(new THREE.Skeleton(os, os.map(() => new THREE.Matrix4())), new THREE.Matrix4()); scene.add(this.maille);
+    const prop = n => os[n]; this.tronc = prop(0); this.corps.add(this.tronc);
+    this.tete = new THREE.Group(); this.tete.position.set(0, .40, 0); this.corps.add(this.tete); const t = prop(1); t.position.y = .33; this.tete.add(t);
     this.bras = []; this.jambes = [];
-    for (const s of [-1, 1]) {
-      const e = new THREE.Group(); e.position.set(s * .345, .25, .02); this.corps.add(e); const m = prop('manche'); e.add(m);
-      const main = new THREE.Group(); this.corps.add(main); const mo = prop('moufle'); mo.scale.x = -s; main.add(mo); const px = prop('piolet'); px.position.y = -.15; px.rotation.x = Math.PI; px.visible = s > 0; main.add(px);
-      this.bras.push({ s, e, m, main, px, but: new THREE.Vector3(s * .5, -.2, .1), pos: new THREE.Vector3(s * .5, -.2, .1), v: new THREE.Vector3() });
-      const h = new THREE.Group(); h.position.set(s * .165, -.37, 0); this.corps.add(h); h.add(prop('jambe')); const b = prop('botte'); b.position.y = -.30; h.add(b); this.jambes.push({ s, h, b, a: 0, va: 0, c: 0, vc: 0 });
-    }
+    [-1, 1].forEach((s, k) => {
+      const e = new THREE.Group(); e.position.set(s * .345, .25, .02); this.corps.add(e); e.add(prop(2 + k));
+      const main = new THREE.Group(); this.corps.add(main); main.add(prop(4 + k)); const px = prop(6 + k); px.position.y = -.15; px.rotation.x = Math.PI; main.add(px);
+      this.bras.push({ s, e, main, px, but: new THREE.Vector3(s * .5, -.2, .1), pos: new THREE.Vector3(s * .5, -.2, .1), v: new THREE.Vector3() });
+      const h = new THREE.Group(); h.position.set(s * .165, -.37, 0); this.corps.add(h); h.add(prop(8 + k)); const b = prop(10 + k); b.position.y = -.30; h.add(b); this.jambes.push({ s, h, b, a: 0, va: 0, c: 0, vc: 0 });
+    });
     const [ox, oy, oz] = P.oeil; this.yeux = []; const visage = this.visage = new THREE.Group(); visage.position.y = .33; this.tete.add(visage);
-    for (const s of [-1, 1]) {
-      const y = new THREE.Group(); y.position.set(s * ox, oy, oz); y.rotation.y = s * .25; visage.add(y); const b = new THREE.Mesh(gOeil, mOeil); b.scale.set(.128, .143, .080); y.add(b);
-      const p = new THREE.Mesh(gPup, mPup); p.scale.set(.058, .066, .024); p.position.z = .072; y.add(p); const ec = new THREE.Mesh(gPup, mEclat); ec.scale.set(.017, .019, .008); ec.position.set(.020, .026, .096); y.add(ec);
-      const so = new THREE.Mesh(gSour, new THREE.MeshStandardMaterial({ color: P.sourcil, roughness: .8 })); so.position.set(s * ox * 1.04, oy + .185, oz + .085); so.rotation.y = s * .3; visage.add(so); this.yeux.push({ s, y, p, ec, so, px: 0, py: 0 });
-    }
+    [-1, 1].forEach((s, k) => {
+      const y = new THREE.Group(); y.position.set(s * ox, oy, oz); y.rotation.y = s * .25; visage.add(y); y.add(prop(12 + k)); const p = prop(14 + k); p.position.z = .072; y.add(p); const ec = prop(16 + k); ec.position.set(.020, .026, .096); y.add(ec);
+      const so = prop(18 + k); so.position.set(s * ox * 1.04, oy + .185, oz + .085); so.rotation.y = s * .3; visage.add(so); this.yeux.push({ s, y, p, ec, so, px: 0, py: 0 });
+    });
     const by = cle === 'rene' ? -.275 : cle === 'yeti' ? -.17 : -.225; this.bouche = new THREE.Group(); this.bouche.position.set(0, by, cle === 'yeti' ? .40 : .325); this.bouche.rotation.x = .38; visage.add(this.bouche);
-    this.trou = new THREE.Mesh(gBouche, mBouche); this.bouche.add(this.trou); this.langue = new THREE.Mesh(gBouche, mLangue); this.bouche.add(this.langue); this.sourire = new THREE.Mesh(gSourire, mBouche); this.sourire.position.set(0, .06, .035); this.bouche.add(this.sourire);
+    this.trou = prop(20); this.bouche.add(this.trou); this.langue = prop(21); this.bouche.add(this.langue); this.sourire = prop(22); this.sourire.position.set(0, .06, .035); this.bouche.add(this.sourire);
     this.bloc = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 1.35, 5, 7, 5), mGlace); { const p = this.bloc.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const h = hacher(Math.round(p.getX(k) * 9), Math.round(p.getY(k) * 9), Math.round(p.getZ(k) * 9)); const l = Math.max(Math.abs(p.getX(k)) / .75, Math.abs(p.getZ(k)) / .675); p.setXYZ(k, p.getX(k) * (.90 + h * .16), p.getY(k) * (.94 + h * .1) + .12, p.getZ(k) * (.9 + h * .16)); } this.bloc.geometry.computeVertexNormals(); } this.bloc.visible = false; this.bloc.renderOrder = 3; this.corps.add(this.bloc);
     this.pos = new THREE.Vector3(); this.rz = 0; this.vrz = 0; this.ry = 0; this.sx = 0; this.sy = 0; this.vsx = 0; this.vsy = 0; this.ouv = 0; this.cligne = 2; this.temps = i * 3.7; this.etire = 1; this.vet = 0; this.cote = i % 2 ? 1 : -1;
     // jauge de force
     this.jauge = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { v: { value: 1 }, o: { value: 0 }, c: { value: new THREE.Color(P.c) }, t: horloge }, vertexShader: 'varying vec2 u; void main(){u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u; uniform float v,o,t; uniform vec3 c; void main(){ float r=length(u); float a=fract(atan(u.x,u.y)/6.2832+1.); float an=smoothstep(.60,.64,r)*smoothstep(.86,.82,r); float bo=smoothstep(.54,.58,r)*smoothstep(.92,.88,r); float p=step(a,v); vec3 k=mix(vec3(1.,.16,.12),c,smoothstep(.18,.42,v)); float bat=v<.3?.72+.28*sin(t*18.):1.; vec3 col=mix(vec3(.06,.09,.2),mix(k,vec3(1.),.12),an*p); gl_FragColor=vec4(col,bo*o*bat*mix(.55,1.,an*p)); }' })); this.jauge.renderOrder = 20; scene.add(this.jauge);
   }
-  retirer() { this.scene.remove(this.g); this.scene.remove(this.jauge); }
+  retirer() { this.scene.remove(this.g, this.jauge, this.maille); this.maille.skeleton.dispose(); this.maille.material.dispose(); this.jauge.material.dispose(); }
   // e : état affiché {x,y,vx,vy,etat,dx,dy,force,fige,gel,sonne,gx,gy,chaud}
   maj(e, dt, ctx = {}) {
     this.temps += dt; const T = this.temps, prise = e.etat === 'prise', pose = e.etat === 'pose', m = Math.min(1, Math.hypot(e.dx || 0, e.dy || 0)), tire = (prise || pose) && m > .05;
@@ -91,7 +108,7 @@ export class Grimpeur3D {
     // bras
     const inv = (wx, wy, wz) => { tmp2.set(wx - this.pos.x, wy - this.pos.y, wz - this.pos.z).applyAxisAngle(tmp.set(0, 0, 1), -this.rz); tmp2.applyAxisAngle(tmp.set(0, 1, 0), -this.ry); tmp2.x *= Math.sqrt(ec); tmp2.y /= ec; return tmp2; };
     this.bras.forEach((b, k) => {
-      const tenant = b.s === this.cote; b.px.visible = tenant && !e.fige || (e.fige && tenant);
+      const tenant = b.s === this.cote; b.px.scale.setScalar(tenant ? 1 : 1e-4);
       if (e.fige) b.but.set(b.s * .72, .55 + b.s * .1, .25);
       else if (prise && tenant) b.but.copy(inv(e.x + this.cote * .46, e.y + R.main + .30, .62));
       else if (prise) { if (tire) b.but.set(b.s * .62, .05 - m * .2, .28); else if (ctx.poids) b.but.set(b.s * .30, -.12, .48); else b.but.set(b.s * .70, -.12 + Math.sin(T * 2 + k) * .05, .18); }
@@ -109,11 +126,11 @@ export class Grimpeur3D {
     // visage
     this.cligne -= dt; if (this.cligne < -.12) this.cligne = 1.4 + Math.random() * 3; const peur = e.fige ? 1 : e.etat === 'libre' ? doux(-3, -11, vy) : ctx.danger || 0, effort = tire ? m : faible; let ouvre = 1 + peur * .22 - effort * .42; if (this.cligne < 0 && !peur && !e.fige) ouvre = .08; if (e.sonne > .1) ouvre = .75;
     for (const y of this.yeux) {
-      y.y.scale.y = amort(y.y.scale.y, ouvre, 26, dt); let px = lx * .052 - y.s * .010, py = ly * .055; if (e.sonne > .1) { px = Math.cos(T * 16 * y.s) * .045; py = Math.sin(T * 16) * .05; } if (e.fige) { px = -y.s * .035; py = .03; } y.px = amort(y.px, px, 16, dt); y.py = amort(y.py, py, 16, dt); const kp = peur > .4 || e.fige ? .72 : 1; y.p.scale.set(.058 * kp, .066 * kp, .024); y.p.position.set(y.px, y.py, .070 - (y.px * y.px + y.py * y.py) * 4.5); y.ec.position.set(y.px + .020, y.py + .026, .094 - (y.px * y.px + y.py * y.py) * 4.5);
+      y.y.scale.y = amort(y.y.scale.y, ouvre, 26, dt); let px = lx * .052 - y.s * .010, py = ly * .055; if (e.sonne > .1) { px = Math.cos(T * 16 * y.s) * .045; py = Math.sin(T * 16) * .05; } if (e.fige) { px = -y.s * .035; py = .03; } y.px = amort(y.px, px, 16, dt); y.py = amort(y.py, py, 16, dt); const kp = peur > .4 || e.fige ? .72 : 1; y.p.scale.set(kp, kp, 1); y.p.position.set(y.px, y.py, .070 - (y.px * y.px + y.py * y.py) * 4.5); y.ec.position.set(y.px + .020, y.py + .026, .094 - (y.px * y.px + y.py * y.py) * 4.5);
       y.so.position.y = amort(y.so.position.y, this.P.oeil[1] + .185 + peur * .065 - effort * .055, 18, dt); y.so.rotation.z = amort(y.so.rotation.z, y.s * (-effort * .55 + peur * .45) , 18, dt);
     }
     const cri = e.fige ? .55 : e.etat === 'libre' ? (vy < -4 ? .55 + Math.abs(Math.sin(T * 17)) * .5 : vy > 6 ? .55 : .25) : faible > .1 ? .35 + Math.abs(Math.sin(T * 12)) * .3 : tire ? .22 : ctx.danger ? .3 : 0; this.ouv = amort(this.ouv, cri, 18, dt);
-    this.trou.visible = this.langue.visible = this.ouv > .06; this.trou.scale.set(.075 + this.ouv * .055, .02 + this.ouv * .125, .045); this.langue.scale.set(.05 + this.ouv * .03, .012 + this.ouv * .045, .03); this.langue.position.set(0, -this.ouv * .055, .022); this.sourire.visible = this.ouv <= .06;
+    const om = this.ouv > .06 ? 1 : 1e-3; this.trou.scale.set((.075 + this.ouv * .055) * om, (.02 + this.ouv * .125) * om, .045 * om); this.langue.scale.set((.05 + this.ouv * .03) * om, (.012 + this.ouv * .045) * om, .03 * om); this.langue.position.set(0, -this.ouv * .055, .022); this.sourire.scale.setScalar(this.ouv <= .06 ? 1 : 1e-3);
     // gel
     this.gel.value = amort(this.gel.value, e.fige ? 1 : (e.gel || 0) * .75, 9, dt); this.bloc.visible = !!e.fige; if (e.fige) { const f = 1 + Math.max(0, 1 - (e.gel || 0)) * .02 * Math.sin(T * 40); this.bloc.scale.setScalar(f); } this.eclat.value = amort(this.eclat.value, e.chaud > 0 ? .55 + .25 * Math.sin(T * 8) : 0, 8, dt);
     // jauge
@@ -164,32 +181,37 @@ export class Neige {
 }
 
 /* ---------- objets posés dans le monde ---------- */
+function fondre(src, dest) {
+  src.updateMatrixWorld(true); const par = new Map(); src.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); if (!par.has(o.material)) par.set(o.material, []); par.get(o.material).push(g); });
+  for (const [m, l] of par) { const M = new THREE.Mesh(l.length > 1 ? mergeGeometries(l) : l[0], m); M.castShadow = M.receiveShadow = true; M.userData.fondu = 1; dest.add(M); }
+}
+const liberer = g => g.traverse(o => { if (o.userData.fondu) o.geometry.dispose(); });
 export class Objets {
   constructor(scene, monde) { this.scene = scene; this.monde = monde; this.lots = new Map(); this.anim = []; }
-  vider() { for (const L of this.lots.values()) this.scene.remove(L.g); this.lots.clear(); }
+  vider() { for (const L of this.lots.values()) { this.scene.remove(L.g); liberer(L.g); } this.lots.clear(); }
   poser(T) {
-    const m = this.monde, g = new THREE.Group(), L = { g, objets: new Map(), glacons: new Map(), boucs: new Map(), lueurs: [] };
+    const m = this.monde, g = new THREE.Group(), fixe = new THREE.Group(), L = { g, objets: new Map(), glacons: new Map(), boucs: new Map(), lueurs: [] };
     T.corniches.forEach((c, i) => {
-      if (c.refuge !== undefined) this.refuge(g, c, L); else { const o = piece('decors', 'corniche' + (Math.floor(hacher(T.k, i, 9) * 3))); o.position.set(c.x, c.y - .02, .22); o.scale.set(c.w * .98, .85, .72); if (hacher(T.k, i, 10) < .5) o.rotation.y = 0; g.add(o); }
+      if (c.refuge !== undefined) this.refuge(g, c, L, fixe); else { const o = piece('decors', 'corniche' + (Math.floor(hacher(T.k, i, 9) * 3))); o.position.set(c.x, c.y - .02, .22); o.scale.set(c.w * .98, .85, .72); fixe.add(o); }
     });
-    for (const s of T.sapins) { const o = piece('decors', 'sapin'); o.position.set(s.x, s.y - .05, .15); o.scale.setScalar(s.e * 1.15); o.rotation.y = s.x * 9; g.add(o); }
-    for (const s of T.glacons) { const o = piece('decors', 'glacon'); o.position.set(s.x, s.y + .15, .75); o.scale.setScalar(s.e * 1.12); const cap = new THREE.Mesh(gOeil, mat('neige')); g.add(o); L.glacons.set(s.id, o); }
+    for (const s of T.sapins) { const o = piece('decors', 'sapin'); o.position.set(s.x, s.y - .05, .15); o.scale.setScalar(s.e * 1.15); o.rotation.y = s.x * 9; fixe.add(o); }
+    for (const s of T.glacons) { const o = piece('decors', 'glacon'); o.position.set(s.x, s.y + .15, .75); o.scale.setScalar(s.e * 1.12); g.add(o); L.glacons.set(s.id, o); }
     for (const b of T.boucs) { const o = piece('decors', 'bouc'); o.position.set(b.x, b.y, .45); o.scale.setScalar(.95); o.userData.s = 1; g.add(o); L.boucs.set(b.id, o); }
     for (const q of T.objets) { const o = piece('decors', q.type); o.position.set(q.x, q.y, 1.05); o.scale.setScalar(q.type === 'thermos' ? 1.35 : 1.35); g.add(o); L.objets.set(q.id, { o, q }); }
-    const b = m.biome(T.y0 + 5); if (b === 3 || b === 5) for (let i = 0; i < 7; i++) { const x = m.centre(T.y0) + (hacher(T.k, i, 51) - .5) * 9, y = T.y0 + hacher(T.k, i, 52) * 20; if (m.champ(x, y) < .7) continue; const o = piece('decors', 'cristal'); o.position.set(x, y, .12); o.rotation.set(1.15, hacher(T.k, i, 53) * 6, 0); o.scale.setScalar(.7 + hacher(T.k, i, 54) * .9); g.add(o); }
+    const b = m.biome(T.y0 + 5); if (b === 3 || b === 5) for (let i = 0; i < 7; i++) { const x = m.centre(T.y0) + (hacher(T.k, i, 51) - .5) * 9, y = T.y0 + hacher(T.k, i, 52) * 20; if (m.champ(x, y) < .7) continue; const o = piece('decors', 'cristal'); o.position.set(x, y, .12); o.rotation.set(1.15, hacher(T.k, i, 53) * 6, 0); o.scale.setScalar(.7 + hacher(T.k, i, 54) * .9); fixe.add(o); }
     if (T.k === 7) { for (let e = 0; e < 40; e++) { const y = T.y0 + 3 + hacher(e, 1, m.graine) * 13, x = m.centre(y) + (hacher(e, 2, m.graine) - .5) * 4; if (m.champ(x, y) > 1.3 && m.champ(x + 1.5, y) > .5 && m.champ(x - 1.5, y + 1.5) > .5) { const o = piece('decors', 'mammouth'); o.scale.setScalar(.92); o.position.set(x, y - 1, -.15); o.rotation.y = .25; o.traverse(q => { if (q.isMesh) { q.material = mMammouth; } }); const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 18), mGlace); bl.position.set(x + .3, y + .55, .1); bl.scale.set(3.1, 2.1, 1.15); g.add(o, bl); break; } } }
-    this.scene.add(g); this.lots.set(T.k, L); return L;
+    fondre(fixe, g); this.scene.add(g); this.lots.set(T.k, L); return L;
   }
-  refuge(g, c, L) {
+  refuge(g, c, L, fixe) {
     const r = c.refuge, x = c.x, y = c.y; const n = r === 0 ? 5 : 3;
-    for (let i = 0; i < n; i++) { const o = piece('decors', 'corniche' + (i % 3)); const u = (i - (n - 1) / 2) / ((n - 1) / 2 || 1); o.position.set(x + u * (c.w - 1.7), y - .02 - Math.abs(u) * .05, .5 - Math.abs(u) * .18); o.scale.set(2.15, 1.25, 1.35); g.add(o); }
-    const h = piece('decors', 'refuge'); h.scale.setScalar(r === 5 ? .001 : 1.02); h.position.set(x + (r % 2 ? 2.2 : -2.3), y - .02, -.75); g.add(h);
-    for (const [dx, e] of r === 0 ? [[4.4, 1.25], [5.9, .9], [-5.3, 1.1], [-6.8, .8], [2.9, .75]] : [[r % 2 ? -3.4 : 3.5, .85]]) { if (r === 5) break; const s = piece('decors', 'sapin'); s.position.set(x + dx, y - .05, -.35 + (dx * 7 % 1) * .4); s.scale.setScalar(e); s.rotation.y = dx; g.add(s); }
+    for (let i = 0; i < n; i++) { const o = piece('decors', 'corniche' + (i % 3)); const u = (i - (n - 1) / 2) / ((n - 1) / 2 || 1); o.position.set(x + u * (c.w - 1.7), y - .02 - Math.abs(u) * .05, .5 - Math.abs(u) * .18); o.scale.set(2.15, 1.25, 1.35); fixe.add(o); }
+    const h = piece('decors', 'refuge'); h.scale.setScalar(r === 5 ? .001 : 1.02); h.position.set(x + (r % 2 ? 2.2 : -2.3), y - .02, -.75); fixe.add(h);
+    for (const [dx, e] of r === 0 ? [[4.4, 1.25], [5.9, .9], [-5.3, 1.1], [-6.8, .8], [2.9, .75]] : [[r % 2 ? -3.4 : 3.5, .85]]) { if (r === 5) break; const s = piece('decors', 'sapin'); s.position.set(x + dx, y - .05, -.35 + (dx * 7 % 1) * .4); s.scale.setScalar(e); s.rotation.y = dx; fixe.add(s); }
     const pan = panneau(r); pan.position.set(x + (r === 0 ? 1.6 : r % 2 ? -1.6 : 1.7), y, .46); g.add(pan);
     if (r === 5) { const d = piece('decors', 'drapeau'); d.position.set(x, y, .25); d.scale.setScalar(1.25); g.add(d); const f = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.35, 16, 8), new THREE.MeshStandardMaterial({ map: textureDrapeau(), side: THREE.DoubleSide, roughness: .8 })); f.castShadow = true; f.userData.drapeau = 1; f.position.set(x + 1.2, y + 3.35, .25); g.add(f); L.drapeau = f; }
   }
   maj(p, dt, y) {
-    const m = this.monde, t = horloge.value; for (const T of m.autour(y, 20, 22)) if (!this.lots.has(T.k)) this.poser(T); for (const [k, L] of this.lots) if (Math.abs(k * 20 + 10 - y) > 60) { this.scene.remove(L.g); this.lots.delete(k); }
+    const m = this.monde, t = horloge.value; for (const T of m.autour(y, 20, 22)) if (!this.lots.has(T.k)) this.poser(T); for (const [k, L] of this.lots) if (Math.abs(k * 20 + 10 - y) > 60) { this.scene.remove(L.g); liberer(L.g); this.lots.delete(k); }
     for (const [k, L] of this.lots) { const T = m.tranche(k);
       for (const [id, { o, q }] of L.objets) { const v = !p.pris.has(id); if (o.visible && !v) o.visible = false; if (v) { o.visible = true; o.rotation.y = Math.sin(t * 1.7 + q.x) * .5; o.position.y = q.y + Math.sin(t * 2.1 + q.x * 3) * .10; } }
       for (const s of T.glacons) { const o = L.glacons.get(s.id), q = p.tombes.get(s.id); if (!q) { o.position.set(s.x, s.y + .15, .75); o.visible = true; continue; } if (q.mort) { o.visible = false; continue; } const u = p.t - q.t; o.visible = true; if (u < .75) { o.position.x = s.x + Math.sin(t * 70) * .05; } else { o.position.set(s.x, q.y + 1.2, 1.0); } }
