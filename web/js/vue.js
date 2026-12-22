@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Vue {
   constructor(canvas) {
-    this.canvas = canvas; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
+    this.canvas = canvas; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, 1, 900); this.cam.position.set(0, 6, 40); this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.1e6 / (innerWidth * innerHeight || 1))));
     this.soleil = new THREE.DirectionalLight('#fff', 3); this.soleil.castShadow = true; const s = this.soleil.shadow; s.mapSize.set(1024, 1024); s.camera.near = 1; s.camera.far = 70; s.camera.left = -13; s.camera.right = 13; s.camera.top = 17; s.camera.bottom = -17; s.bias = -.0012; s.normalBias = .045; this.scene.add(this.soleil, this.soleil.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#88a', 1.3); this.scene.add(this.hemi);
@@ -24,7 +24,7 @@ export class Vue {
   // prépare tous les programmes graphiques et les textures pendant l'écran de chargement
   chauffer(partie) {
     const g = echauffement(), as = Object.keys(PERSOS).map((c, i) => { const a = new Grimpeur3D(this.scene, c, i); a.bloc.visible = true; a.g.position.set(i * 2 - 4, 4, 1); a.jauge.visible = true; return a; }); this.monter(partie, ['momo', 'zaza']); g.position.y = this.cy; this.scene.add(g); this.points.count = 1; const cull = []; g.traverse(o => { cull.push([o, o.frustumCulled]); o.frustumCulled = false; });
-    this.rendre(partie.g, { brume: this.cy - 6, dt: 1 / 60 }); this.points.count = 1; this.r.render(this.scene, this.cam); this.scene.remove(g); as.forEach(a => a.retirer()); this.demonter();
+    this.rendre(partie.g, { brume: this.cy - 6, dt: 1 / 60 }); this.points.count = 1; this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam); this.scene.remove(g); as.forEach(a => a.retirer()); this.demonter();
   }
   taille() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; if (w === this.w && h === this.h && this.dprv === this.dpr) return; this.w = w; this.h = h; this.dprv = this.dpr; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -32,7 +32,7 @@ export class Vue {
   }
   monter(partie, persos) {
     this.demonter(); this.p = partie; this.paroi = new Paroi(this.scene, partie.monde, this.tx); this.objets = new Objets(this.scene, partie.monde); this.acteurs = persos.map((c, i) => new Grimpeur3D(this.scene, c, i)); this.cles = persos;
-    for (let i = 0; i < persos.length - 1; i++) this.cordes.push(new Corde(this.scene, PERSOS[persos[i]].c, PERSOS[persos[i + 1]].c)); this.cy = partie.departY + 4; this.cx = partie.monde.centre(partie.departY); this.H = this.hauteur(partie.g); if (this.part) { this.part.m.material.uniforms.uE.value = this.uE; this.neige.u.uE.value = this.uE; } this.paroi.maj(this.cy);
+    for (let i = 0; i < persos.length - 1; i++) this.cordes.push(new Corde(this.scene, PERSOS[persos[i]].c, PERSOS[persos[i + 1]].c)); this.cy = partie.departY + 4; this.cx = partie.monde.centre(partie.departY); this.H = this.hauteur(partie.g); if (this.part) { this.part.m.material.uniforms.uE.value = this.uE; this.neige.u.uE.value = this.uE; } this.paroi.maj(this.cy); this.r.shadowMap.needsUpdate = true;
   }
   demonter() { this.paroi?.vider(); this.objets?.vider(); this.acteurs.forEach(a => a.retirer()); this.cordes.forEach(c => c.retirer()); this.acteurs = []; this.cordes = []; this.paroi = null; }
   hauteur(g) { return 18.5 + (g.length - 2) * 1.6; }
@@ -46,7 +46,7 @@ export class Vue {
     this.cam.position.set(this.cx + Math.sin(T * .23) * .35 + Math.sin(T * 61) * se, this.cy - 1.4 + Math.sin(T * 53 + 2) * se, d); this.cam.lookAt(this.cx + Math.sin(T * 47) * se * .6, this.cy + .25, 0); this.cam.rotation.z += Math.sin(T * 39) * se * .02;
     const alt = this.cy, a = this.amb = ambiance(Math.max(0, alt)); this.soleil.color.copy(a.soleil); this.soleil.intensity = a.fs; this.hemi.color.copy(a.ciel); this.hemi.groundColor.copy(a.sol); this.hemi.intensity = a.fa * 1.25; lum.bord.value.copy(a.ciel); lum.force.value = .95; this.r.toneMappingExposure = a.expo;
     this.soleil.target.position.set(this.cx, this.cy, 0); this.soleil.position.set(this.cx + a.sx * 26, this.cy + a.sy * 30 + 6, 24);
-    this.paroi.maj(this.cy); this.paroi.givre.value = o.brume; this.paroi.cb.value.copy(a.brume).multiplyScalar(.8); this.horizon.maj(this.cam, Math.max(0, alt), a); this.brume.maj(o.brume, this.cx, a); this.objets.maj(p, dt, this.cy);
+    const occupe = this.paroi.maj(this.cy); this.r.shadowMap.needsUpdate = (this.nImage = (this.nImage || 0) + 1) % 2 === 0; this.paroi.givre.value = o.brume; this.paroi.cb.value.copy(a.brume).multiplyScalar(.8); this.horizon.maj(this.cam, Math.max(0, alt), a); this.brume.maj(o.brume, this.cx, a); this.objets.maj(p, dt, this.cy, occupe);
     const vent = p.monde.vent(my, p.t); this.neige.maj(this.cam, dt, vent * .9 + .4, borne(.25 + p.monde.param(Math.max(0, my), 'vent') * .75, 0, 1));
     const lu = Math.round(alt / 100) * 100, nuit = a.etoiles; this.feu.position.set(p.monde.centre(lu) + ((lu / 100) % 2 ? 2.9 : -1.6), lu + 1.6, 2.2); this.feu.intensity = lu < 500 && Math.abs(alt - lu) < 25 ? 14 + 26 * nuit + Math.sin(T * 9) * 1.5 : 0;
     // acteurs

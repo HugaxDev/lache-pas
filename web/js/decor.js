@@ -109,8 +109,9 @@ export class Paroi {
   maj(y) {
     const a = Math.max(-1, Math.floor((y - 17) / TRANCHE)), b = Math.floor((y + 19) / TRANCHE);
     for (const [k, B] of this.blocs) if (k < a - 1 || k > b + 2) { this.scene.remove(B); B.geometry.dispose(); this.blocs.delete(k); }
-    for (let k = a; k <= b; k++) if (!this.blocs.has(k)) { const B = this.construire(k); this.scene.add(B); this.blocs.set(k, B); }
-    if (!this.blocs.has(b + 1)) { const B = this.construire(b + 1); this.scene.add(B); this.blocs.set(b + 1, B); }
+    // un seul bloc par image, préparé une tranche à l'avance ; rend vrai si un bloc vient d'être construit
+    const neuf = this.blocs.size === 0; let fait = false;
+    for (let k = a; k <= b + 1; k++) if (!this.blocs.has(k)) { const B = this.construire(k); this.scene.add(B); this.blocs.set(k, B); fait = true; if (!neuf) return true; } return fait;
   }
   vider() { for (const B of this.blocs.values()) { this.scene.remove(B); B.geometry.dispose(); } this.blocs.clear(); }
 }

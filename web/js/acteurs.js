@@ -210,8 +210,8 @@ export class Objets {
     const pan = panneau(r); pan.position.set(x + (r === 0 ? 1.6 : r % 2 ? -1.6 : 1.7), y, .46); g.add(pan);
     if (r === 5) { const d = piece('decors', 'drapeau'); d.position.set(x, y, .25); d.scale.setScalar(1.25); g.add(d); const f = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.35, 16, 8), new THREE.MeshStandardMaterial({ map: textureDrapeau(), side: THREE.DoubleSide, roughness: .8 })); f.castShadow = true; f.userData.drapeau = 1; f.position.set(x + 1.2, y + 3.35, .25); g.add(f); L.drapeau = f; }
   }
-  maj(p, dt, y) {
-    const m = this.monde, t = horloge.value; for (const T of m.autour(y, 20, 22)) if (!this.lots.has(T.k)) this.poser(T); for (const [k, L] of this.lots) if (Math.abs(k * 20 + 10 - y) > 60) { this.scene.remove(L.g); liberer(L.g); this.lots.delete(k); }
+  maj(p, dt, y, occupe) {
+    const m = this.monde, t = horloge.value, neuf = this.lots.size === 0; if (!occupe || neuf) for (const T of m.autour(y, 20, 34)) if (!this.lots.has(T.k)) { this.poser(T); if (!neuf) break; } for (const [k, L] of this.lots) if (Math.abs(k * 20 + 10 - y) > 60) { this.scene.remove(L.g); liberer(L.g); this.lots.delete(k); }
     for (const [k, L] of this.lots) { const T = m.tranche(k);
       for (const [id, { o, q }] of L.objets) { const v = !p.pris.has(id); if (o.visible && !v) o.visible = false; if (v) { o.visible = true; o.rotation.y = Math.sin(t * 1.7 + q.x) * .5; o.position.y = q.y + Math.sin(t * 2.1 + q.x * 3) * .10; } }
       for (const s of T.glacons) { const o = L.glacons.get(s.id), q = p.tombes.get(s.id); if (!q) { o.position.set(s.x, s.y + .15, .75); o.visible = true; continue; } if (q.mort) { o.visible = false; continue; } const u = p.t - q.t; o.visible = true; if (u < .75) { o.position.x = s.x + Math.sin(t * 70) * .05; } else { o.position.set(s.x, q.y + 1.2, 1.0); } }

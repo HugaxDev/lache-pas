@@ -194,9 +194,9 @@ async function envoyer(t, url) { try { if (!estClaude() && navigator.share) { aw
 
 /* ---------- boucle ---------- */
 function mettrePause(v) { if (ecran !== 'jeu' || enquete) return; pause = v && mode !== 'ligne'; $('#e-pause').classList.toggle('vu', v); }
-let avant = performance.now(), lentMs = 16, alerteLent = 0;
+const PLANCHER = devicePixelRatio >= 2 && innerWidth < 700 ? 1.3 : 1; let avant = performance.now(), lentMs = 16, alerteLent = 0;
 function tour(m) {
-  requestAnimationFrame(tour); let dt = Math.min(.1, (m - avant) / 1000); avant = m; if (document.hidden) return; lentMs += ((dt * 1000) - lentMs) * .04; if (lentMs > 25 && vue.dpr > 1 && ecran === 'jeu') { alerteLent += dt; if (alerteLent > 1.6) { vue.dpr = Math.max(1, vue.dpr - .35); alerteLent = 0; lentMs = 17; } } else if (lentMs > 32 && ecran === 'jeu' && vue.soleil.castShadow) { alerteLent += dt; if (alerteLent > 2.5) { vue.soleil.castShadow = false; alerteLent = 0; lentMs = 17; } } else alerteLent = 0;
+  requestAnimationFrame(tour); let dt = Math.min(.1, (m - avant) / 1000); avant = m; if (document.hidden) return; lentMs += ((dt * 1000) - lentMs) * .04; if (lentMs > 26 && vue.dpr > PLANCHER && ecran === 'jeu') { alerteLent += dt; if (alerteLent > 1.8) { vue.dpr = Math.max(PLANCHER, vue.dpr - .3); alerteLent = 0; lentMs = 17; } } else if (lentMs > 32 && ecran === 'jeu' && vue.soleil.castShadow) { alerteLent += dt; if (alerteLent > 2.5) { vue.soleil.castShadow = false; alerteLent = 0; lentMs = 17; } } else alerteLent = 0;
   avancerDe(dt);
 }
 function avancerDe(dt) {
@@ -213,7 +213,7 @@ function avancerDe(dt) {
     if (mode === 'demo' && partie.t > 75) return demo();
   } else etat = histo[histo.length - 1];
   if (!etat) return; const film = enquete && (enquete.phase === 'film' || enquete.phase === 'tampon'), f = enquete?.f; let o = { brume: etat.brume, dt: pause ? 0 : film ? dt * (enquete.phase === 'tampon' ? .12 : .5) : dt * ralenti, decal: ecran === 'titre' || ecran === 'perso' || ecran === 'salon' || ecran === 'ligne' ? .20 : ecran === 'verdict' ? .1 : mode === 'pouces' || mode === 'meme' ? .07 : .04 };
-  if (film) { const c = etat.g[f.i], pr = doux(-1.2, 0, enquete.tp - f.quand); o.cible = { x: c.x, y: c.y + .3 }; o.zoom = mel(15, 7.4, pr); o.visees = true; } vue.rendre(etat.g, o); placerBulles(); if (ecran === 'jeu') tableau(etat);
+  if (film) { const c = etat.g[f.i]; o.brume = Math.min(etat.brume, c.y - 3.4); const pr = doux(-1.2, 0, enquete.tp - f.quand); o.cible = { x: c.x, y: c.y + .3 }; o.zoom = mel(15, 7.4, pr); o.visees = true; } vue.rendre(etat.g, o); placerBulles(); if (ecran === 'jeu') tableau(etat);
 }
 let tMus = 0, vAlt = -1; function tableau(e) {
   const p = partie, a = Math.max(0, Math.floor(Math.max(...e.g.filter(q => q.etat !== 'libre').map(q => q.y - .95), p.maxY))); if (a !== vAlt) { vAlt = a; $('#alt').textContent = a; const s = (p.refuge + 1) * ETAGE; $('#suite').textContent = a >= SOMMET ? 'au-dessus du sommet' : (s >= SOMMET ? 'sommet' : 'refuge') + ' dans ' + Math.max(0, s - a) + ' m'; } $('#fleurs').textContent = p.fleurs;

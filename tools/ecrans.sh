@@ -1,0 +1,3 @@
+F=.62 PAGE=index.html timeout 120 ./planche.sh s "essai(3,2,.3);jusqua(()=>LP.enquete&&LP.enquete.phase=='tampon');va(.45)" "jusqua(()=>LP.ecran=='verdict')" "LP.clics.meme();document.querySelector('#combien [data-n=\"3\"]').click();LP.garder('refuge',{jour:356,r:2});1" "LP.clics.ligne();LP.montrer('salon');document.querySelector('#code').textContent='BRUM';1" "essai(2,0);va(1);LP.clics.pause();1"
+TAILLE=360x640 F=.75 PAGE=index.html timeout 100 ./planche.sh p "new Promise(r=>setTimeout(()=>r(1),800))" "essai(4,2,.3);jusqua(()=>LP.ecran=='verdict')" "LP.clics.ligne();1" "LP.clics.meme();document.querySelector('#combien [data-n=\"4\"]').click();1"
+TAILLE=844x390 F=.6 PAGE=index.html timeout 60 ./planche.sh l "new Promise(r=>setTimeout(()=>r(1),800))" "essai(2,1);va(5)"
