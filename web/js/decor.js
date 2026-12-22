@@ -1,6 +1,6 @@
 // Tout le décor : paroi, ciel, chaîne de montagnes, brume, pièges visibles.
 import * as THREE from 'three';
-import { Monde, ETAGE, SOMMET, TRANCHE, REFUGES } from './monde.js';
+import { Monde, ETAGE, SOMMET, TRANCHE } from './monde.js';
 import { bruit, fbm, hacher, borne, mel, doux } from './hasard.js';
 
 const C = h => new THREE.Color(h);
@@ -94,7 +94,8 @@ export class Paroi {
       const amb = ambiance(y), t = bruit(x * .22 + 5, y * .34, m.graine + 41), creux = borne(.80 + z * .34, .36, 1.10);
       c.copy(amb.roche2).lerp(amb.roche, borne(t * 1.25 - .1, 0, 1)); const gl = m.param(y, 'verglas') > .2 ? .35 : 0; c.lerp(amb.glace, gl * bruit(x * .3, y * .12, m.graine + 42)); c.multiplyScalar(creux * (1.02 - .12 * Math.abs(n.x)));
       col.push(c.r, c.g, c.b);
-      let ne = doux(.16, .70, n.y + (bruit(x * .4, y * .4, m.graine + 43) - .5) * .22); const env = bruit(x * .14, y * .17, m.graine + 44); ne = Math.max(ne, doux(.60, .95, env) * .62);
+      const g2 = (a, b) => a.set(P[b * 3], P[b * 3 + 1], P[b * 3 + 2]), i0 = Math.max(0, i - 2), i1 = Math.min(W - 1, i + 2), j0 = Math.max(0, j - 2), j1 = Math.min(H - 1, j + 2); g2(u, j * W + i1).sub(g2(n, j * W + i0)); g2(w, j1 * W + i).sub(g2(n, j0 * W + i)); n.crossVectors(u, w).normalize(); if (n.z < 0) n.negate();
+      let ne = doux(.16, .58, n.y + (bruit(x * .4, y * .4, m.graine + 43) - .5) * .16); const env = bruit(x * .14, y * .17, m.graine + 44); ne = Math.max(ne, doux(.60, .95, env) * .62);
       sol.push(S[o * 3], S[o * 3 + 1], ne); return r;
     };
     for (let j = 1; j <= NY; j++) for (let i = 1; i < W - 2; i++) {

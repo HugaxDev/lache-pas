@@ -1,19 +1,14 @@
-// Salons en ligne. Même interface pour les deux transports :
-//  - serveur du jeu (WebSocket) quand la page vient de son propre site ;
-//  - salle Claude quand la page est ouverte comme artefact.
-// Chaque téléphone publie son état complet ; rien n'est stocké.
+// Salons en ligne : chaque téléphone publie son état complet au serveur, qui le relaie. Rien n'est stocké.
 const LETTRES = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 export const nouveauCode = () => Array.from({ length: 4 }, () => LETTRES[Math.floor(Math.random() * LETTRES.length)]).join('');
 export const codePropre = s => (s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 export const estClaude = () => !!(window.claude && window.claude.use);
 
-class Base {
+class SalonWS {
   constructor(code) { this.code = code; this.moi = null; this.pairs = new Map(); this.etat = {}; this.auChange = () => { }; this.auLien = () => { }; }
   recu(id, p) { let q = this.pairs.get(id); if (!q) this.pairs.set(id, q = { id, vu: 0, p: {} }); q.p = p || {}; q.vu = performance.now(); this.auChange(id, q.p); }
   perdu(id) { if (this.pairs.delete(id)) this.auChange(id, null); }
   autres() { return [...this.pairs.values()]; }
-}
-class SalonWS extends Base {
   async ouvrir() { this.vivant = true; await this.brancher(); return this; }
   brancher() {
     return new Promise((ok, ko) => {
@@ -27,22 +22,7 @@ class SalonWS extends Base {
   pousser(force) { if ((this.sale || force) && this.ws?.readyState === 1) { this.ws.send(JSON.stringify({ t: 'p', p: this.etat })); this.sale = false; return true; } }
   quitter() { this.vivant = false; try { this.ws.close(); } catch { } }
 }
-class SalonClaude extends Base {
-  async ouvrir() {
-    const lieu = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 9000))]); if (!lieu) throw new Error('compte');
-    try { this.r = await lieu.join('lp-' + this.code.toLowerCase()); } catch (e) { throw new Error(e?.code === 'not_permitted' || e?.code === 'not_granted' ? 'compte' : 'ferme'); }
-    await new Promise(ok => {
-      const pret = setTimeout(ok, 4000); this.off = this.r.onPeers(c => {
-        for (const q of c.peers) if (q.sameTab && !this.moi) { this.moi = q.peer; clearTimeout(pret); setTimeout(ok, 700); }
-        for (const q of [...c.joined, ...c.updated]) if (!q.sameTab && q.kind === 'viewer') this.recu(q.peer, q.presence); for (const q of c.left) this.perdu(q.peer);
-      }, () => { this.auLien(false); });
-    }); if (!this.moi) this.moi = 'x' + Math.random().toString(36).slice(2, 10); this.off2 = this.r.onConnection(v => this.auLien(v)); return this;
-  }
-  publier(p) { Object.assign(this.etat, p); for (const k in p) (this.att ??= {})[k] = p[k]; }
-  pousser() { if (this.att && this.r) { const a = this.att; this.att = null; this.r.presence(a).catch(() => { }); return true; } }
-  quitter() { try { this.off?.(); this.off2?.(); this.r?.leave(); } catch { } }
-}
-export async function ouvrirSalon(code) { return (estClaude() ? new SalonClaude(code) : new SalonWS(code)).ouvrir(); }
+export const ouvrirSalon = code => new SalonWS(code).ouvrir();
 
 const ETATS = ['libre', 'prise', 'pose'], a2 = v => Math.round(v * 100) / 100;
 export const coder = a => [a2(a.x), a2(a.y), a2(a.vx), a2(a.vy), ETATS.indexOf(a.etat), a2(a.dx || 0), a2(a.dy || 0), a2(a.force), a2(a.gel), a.fige ? 1 : 0, a.sonne > 0 ? 1 : 0, a.chaud > 0 ? 1 : 0, a.glisse ? 1 : 0];

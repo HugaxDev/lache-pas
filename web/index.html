@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#16204a">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lâche pas !">
 <meta property="og:title" content="Lâche pas !"><meta property="og:description" content="Encordés à une falaise. Un tient, l'autre saute. Et à la fin, on sait qui a tout fait rater.">
+<meta property="og:image" content="https://jeu.hugax.fr/assets/og.jpg"><meta property="og:url" content="https://jeu.hugax.fr/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="description" content="Jeu mobile de 1 à 4 : encordés à une falaise, un tient, l'autre saute.">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="assets/icone-180.png"><link rel="icon" href="assets/icone-180.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -64,7 +65,8 @@
 
 <section class="ecran" id="e-ligne">
   <h2>À distance</h2>
-  <div class="panneau">
+  <div class="panneau" id="ailleurs" hidden><p id="ailleurs-t">En ligne, le jeu se joue sur son propre site. Sans compte, tes amis ouvrent juste ton lien.</p><a class="plaque" href="https://jeu.hugax.fr/" target="_blank" rel="noopener"><b>jeu.hugax.fr</b></a></div>
+  <div class="panneau" id="ici">
     <div class="rang"><button id="moi" aria-label="Changer de grimpeur"><img alt=""><span></span></button><label for="nom">Ton prénom<input id="nom" maxlength="12" autocomplete="given-name" enterkeyhint="done" placeholder="Hugo"></label></div>
     <button class="plaque" data-a="creer"><b>Créer une cordée</b></button>
     <div class="ou">ou rejoins avec un code</div>

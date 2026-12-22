@@ -12,6 +12,8 @@ export const BIOMES = [
 ];
 export const REFUGES = ['Le Départ', 'Refuge du Sapin Tordu', 'Refuge de la Goutte au Nez', 'Refuge du Bouc Énervé', 'Refuge des Doigts Bleus', 'Le Sommet'];
 
+export const nomRefuge = r => REFUGES[r] || 'Nuage ' + (r - 5);
+
 export class Monde {
   constructor(graine) {
     this.graine = graine | 0; this.tranches = new Map();

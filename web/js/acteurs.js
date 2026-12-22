@@ -71,7 +71,7 @@ export class Grimpeur3D {
     const bx = prise ? (e.dx || 0) * .75 : pose ? (e.dx || 0) * .22 : 0, by = prise ? (e.dy || 0) * .85 : pose ? -m * .28 : 0;
     this.vsx += ((bx - this.sx) * 420 - this.vsx * 26) * dt; this.vsy += ((by - this.sy) * 420 - this.vsy * 26) * dt; this.sx += this.vsx * dt; this.sy += this.vsy * dt;
     const respire = Math.sin(T * 2.4) * .018, faible = prise && e.force < .3 && !(e.chaud > 0) ? (1 - e.force / .3) : 0, trem = faible * Math.sin(T * 55) * .035;
-    const z = pose ? .55 : 1.18; this.zz = amort(this.zz ?? z, z, 12, dt); this.pos.set(e.x + this.sx + trem, e.y + this.sy, this.zz); this.g.position.copy(this.pos);
+    const z = (pose ? .55 : 1.12) + this.i * .27; this.zz = amort(this.zz ?? z, z, 12, dt); this.pos.set(e.x + this.sx + trem, e.y + this.sy, this.zz); this.g.position.copy(this.pos);
     // inclinaison
     let but = 0; if (e.etat === 'libre' && !e.fige) { if (ctx.ancre && e.y < ctx.ancre.y - 1.5) but = Math.atan2(-(ctx.ancre.x - e.x), ctx.ancre.y - e.y) * .8 + Math.sin(T * 7) * .12; else but = borne(-(e.vx || 0) * .045, -.7, .7) + (e.vy < -7 ? Math.sin(T * 9) * .35 : 0); } else if (prise) but = borne(-this.sx * .55, -.6, .6) + Math.sin(T * 1.7) * .03; else if (e.fige) but = ctx.ancre ? Math.atan2(-(ctx.ancre.x - e.x), ctx.ancre.y - e.y) * .9 : 0;
     this.vrz += ((but - this.rz) * 130 - this.vrz * 13) * dt; this.rz += this.vrz * dt; this.corps.rotation.z = this.rz;
@@ -87,10 +87,10 @@ export class Grimpeur3D {
     this.bras.forEach((b, k) => {
       const tenant = b.s === this.cote; b.px.visible = tenant && !e.fige || (e.fige && tenant);
       if (e.fige) b.but.set(b.s * .72, .55 + b.s * .1, .25);
-      else if (prise && tenant) b.but.copy(inv(e.x + this.cote * .10, e.y + R.main + .28, .42));
+      else if (prise && tenant) b.but.copy(inv(e.x + this.cote * .46, e.y + R.main + .30, .62));
       else if (prise) { if (tire) b.but.set(b.s * .62, .05 - m * .2, .28); else if (ctx.poids) b.but.set(b.s * .30, -.12, .48); else b.but.set(b.s * .70, -.12 + Math.sin(T * 2 + k) * .05, .18); }
       else if (pose) { if (tire) b.but.set(b.s * .75, .15 + m * .2, -.15); else if (tenant) b.but.set(b.s * .62, -.10, .30); else b.but.set(b.s * .60, -.22 + Math.sin(T * 2.4) * .02, .12); }
-      else if (vy > 3) b.but.set(b.s * .42, 1.08, .18); else if (vy > -6) b.but.set(b.s * .95, .55 + Math.sin(T * 13 + k * 3) * .16, .2); else b.but.set(b.s * .95 + Math.sin(T * 21 + k * 2) * .18, .70 + Math.cos(T * 21 + k * 2) * .38, .25);
+      else if (vy > 3) b.but.set(b.s * .66, .98, .22); else if (vy > -6) b.but.set(b.s * .95, .55 + Math.sin(T * 13 + k * 3) * .16, .2); else b.but.set(b.s * .95 + Math.sin(T * 21 + k * 2) * .18, .70 + Math.cos(T * 21 + k * 2) * .38, .25);
       const r = prise && tenant ? 60 : 17; b.pos.x = amort(b.pos.x, b.but.x, r, dt); b.pos.y = amort(b.pos.y, b.but.y, r, dt); b.pos.z = amort(b.pos.z, b.but.z, r, dt);
       const d = tmp.copy(b.pos).sub(b.e.position), l = d.length(); d.divideScalar(l || 1); b.e.quaternion.setFromUnitVectors(BAS, d); const ll = Math.max(.34, l - .12) / .51; b.e.scale.set(1 / Math.pow(ll, .3), ll, 1 / Math.pow(ll, .3)); b.main.position.copy(b.e.position).addScaledVector(d, Math.max(.34, l - .12));
       if (tenant && (prise || (e.etat === 'libre' && vy > -6))) { q0.setFromUnitVectors(BAS, tmp2.set(this.cote * -.05, 1, -.25).normalize()); b.main.quaternion.slerp(q0, 1 - Math.exp(-20 * dt)); } else b.main.quaternion.slerp(b.e.quaternion, 1 - Math.exp(-20 * dt));
@@ -127,10 +127,10 @@ export class Corde {
     this.m = new THREE.Mesh(this.geo, m); this.m.castShadow = true; this.m.frustumCulled = false; scene.add(this.m); this.scene = scene; this.n = Array.from({ length: this.N + 1 }, () => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.init = false; this.vib = 0;
   }
   retirer() { this.scene.remove(this.m); this.geo.dispose(); }
-  maj(a, b, dt, vent = 0) {
+  maj(a, b, dt, vent = 0, sol = -1e9) {
     const N = this.N, L = this.n, d = a.distanceTo(b), long = Math.max(d, R.repos + .2), seg = long / N; if (!this.init || L[0].p.distanceTo(a) > 6) { L.forEach((n, i) => { n.p.lerpVectors(a, b, i / N); n.o.copy(n.p); }); this.init = true; }
-    const h = Math.min(dt, .033); for (let i = 1; i < N; i++) { const n = L[i], vx = (n.p.x - n.o.x) * .985, vy = (n.p.y - n.o.y) * .985, vz = (n.p.z - n.o.z) * .95; n.o.copy(n.p); n.p.x += vx + vent * .25 * h * h; n.p.y += vy - 20 * h * h; n.p.z += vz; if (n.p.z < .95) n.p.z = .95; }
-    for (let it = 0; it < 14; it++) { L[0].p.copy(a); L[N].p.copy(b); for (let i = 0; i < N; i++) { const p = L[i].p, q = L[i + 1].p, x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, l = Math.hypot(x, y, z) || 1e-5, e = (l - seg) / l * .5; if (l > seg) { p.x += x * e; p.y += y * e; p.z += z * e; q.x -= x * e; q.y -= y * e; q.z -= z * e; } } } L[0].p.copy(a); L[N].p.copy(b);
+    const h = Math.min(dt, .033); for (let i = 1; i < N; i++) { const n = L[i], vx = (n.p.x - n.o.x) * .985, vy = (n.p.y - n.o.y) * .985, vz = (n.p.z - n.o.z) * .95; n.o.copy(n.p); n.p.x += vx + vent * .25 * h * h; n.p.y += vy - 20 * h * h; n.p.z += vz; if (n.p.z < 1.0) n.p.z = 1.0; if (n.p.y < sol) n.p.y = sol; }
+    for (let it = 0; it < 14; it++) { L[0].p.copy(a); L[N].p.copy(b); for (let i = 0; i < N; i++) { const p = L[i].p, q = L[i + 1].p, x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, l = Math.hypot(x, y, z) || 1e-5, e = (l - seg) / l * .5; if (l > seg) { p.x += x * e; p.y += y * e; p.z += z * e; q.x -= x * e; q.y -= y * e; q.z -= z * e; } } } for (let i = 1; i < N; i++) if (L[i].p.y < sol) L[i].p.y = sol; L[0].p.copy(a); L[N].p.copy(b);
     const ten = this.ten = borne((d - R.repos) / (R.max - R.repos), 0, 1); this.u.uTen.value = doux(.25, 1, ten); this.u.uL.value = long; const r = .068 * (1 - ten * .22), T = horloge.value;
     for (let i = 0; i <= N; i++) { const p = L[i].p, q = L[Math.min(N, i + 1)].p, o = L[Math.max(0, i - 1)].p; tmp.subVectors(q, o).normalize(); const ux = -tmp.y, uy = tmp.x, ul = Math.hypot(ux, uy) || 1, nx = ux / ul, ny = uy / ul; const vb = ten > .5 ? Math.sin(T * 70 + i) * .018 * ten * Math.sin(i / N * Math.PI) : 0;
       for (let k = 0; k < this.K; k++) { const an = k / this.K * 6.2832, c = Math.cos(an), s = Math.sin(an), j = (i * this.K + k) * 3; this.no[j] = nx * c; this.no[j + 1] = ny * c; this.no[j + 2] = s; this.p[j] = p.x + nx * (c * r + vb); this.p[j + 1] = p.y + ny * (c * r + vb); this.p[j + 2] = p.z + s * r; } }
@@ -179,7 +179,7 @@ export class Objets {
     for (let i = 0; i < n; i++) { const o = piece('decors', 'corniche' + (i % 3)); const u = (i - (n - 1) / 2) / ((n - 1) / 2 || 1); o.position.set(x + u * (c.w - 1.7), y - .02 - Math.abs(u) * .05, .5 - Math.abs(u) * .18); o.scale.set(2.15, 1.25, 1.35); g.add(o); }
     const h = piece('decors', 'refuge'); h.scale.setScalar(r === 5 ? .001 : 1.02); h.position.set(x + (r % 2 ? 2.2 : -2.3), y - .02, -.75); g.add(h);
     for (const [dx, e] of r === 0 ? [[4.4, 1.25], [5.9, .9], [-5.3, 1.1], [-6.8, .8], [2.9, .75]] : [[r % 2 ? -3.4 : 3.5, .85]]) { if (r === 5) break; const s = piece('decors', 'sapin'); s.position.set(x + dx, y - .05, -.35 + (dx * 7 % 1) * .4); s.scale.setScalar(e); s.rotation.y = dx; g.add(s); }
-    const pan = panneau(r); pan.position.set(x + (r === 0 ? 1.6 : r % 2 ? -1.6 : 1.7), y, r === 0 ? .1 : .3); g.add(pan);
+    const pan = panneau(r); pan.position.set(x + (r === 0 ? 1.6 : r % 2 ? -1.6 : 1.7), y, .46); g.add(pan);
     if (r === 5) { const d = piece('decors', 'drapeau'); d.position.set(x, y, .25); d.scale.setScalar(1.25); g.add(d); const f = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.35, 16, 8), new THREE.MeshStandardMaterial({ map: textureDrapeau(), side: THREE.DoubleSide, roughness: .8 })); f.castShadow = true; f.userData.drapeau = 1; f.position.set(x + 1.2, y + 3.35, .25); g.add(f); L.drapeau = f; }
   }
   maj(p, dt, y) {
@@ -193,11 +193,11 @@ export class Objets {
   }
 }
 function toile(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-import { REFUGES, ETAGE } from './monde.js';
+import { nomRefuge, ETAGE } from './monde.js';
 function panneau(r) {
   const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 2.3, 8), new THREE.MeshStandardMaterial({ color: '#8a5a34', roughness: .9 })); p.position.y = 1.0; p.castShadow = true; g.add(p);
   const plaque = (y, txt, sous, sens, fond, encre) => { const t = toile(512, 150, x => { x.fillStyle = fond; x.beginPath(); if (sens > 0) { x.moveTo(6, 6); x.lineTo(430, 6); x.lineTo(506, 75); x.lineTo(430, 144); x.lineTo(6, 144); } else { x.moveTo(506, 6); x.lineTo(82, 6); x.lineTo(6, 75); x.lineTo(82, 144); x.lineTo(506, 144); } x.closePath(); x.fill(); x.lineWidth = 8; x.strokeStyle = encre; x.stroke(); x.fillStyle = encre; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 58px "Barlow Semi Condensed", sans-serif'; x.fillText(txt, 256 - sens * 14, sous ? 54 : 78, 400); if (sous) { x.font = '700 40px "Barlow Semi Condensed", sans-serif'; x.fillText(sous, 256 - sens * 14, 108, 400); } }); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.75, .515), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .4, roughness: .7, side: THREE.DoubleSide })); m.position.set(sens * .22, y, .09); m.rotation.z = (y * 7 % 1 - .5) * .08; m.castShadow = true; g.add(m); };
-  if (r === 0) { plaque(1.86, 'SOMMET', '500 m', 1, '#ffd21f', '#1b2350'); plaque(1.28, 'CANAPÉ', '2 min', -1, '#ffffff', '#1b2350'); } else if (r === 5) plaque(1.6, 'LE CIEL', '∞ m', 1, '#ffd21f', '#1b2350'); else { plaque(1.86, 'SOMMET', (5 - r) * ETAGE + ' m', 1, '#ffd21f', '#1b2350'); plaque(1.28, REFUGES[r].toUpperCase().replace('REFUGE ', ''), r * ETAGE + ' m', -1, '#ffffff', '#1b2350'); }
+  if (r === 0) { plaque(1.86, 'SOMMET', '500 m', 1, '#ffd21f', '#1b2350'); plaque(1.28, 'CANAPÉ', '2 min', -1, '#ffffff', '#1b2350'); } else if (r >= 5) plaque(1.6, r === 5 ? 'LE CIEL' : nomRefuge(r).toUpperCase(), r === 5 ? 'tout droit' : r * ETAGE + ' m', 1, '#ffd21f', '#1b2350'); else { plaque(1.86, 'SOMMET', (5 - r) * ETAGE + ' m', 1, '#ffd21f', '#1b2350'); plaque(1.28, nomRefuge(r).toUpperCase().replace('REFUGE ', ''), r * ETAGE + ' m', -1, '#ffffff', '#1b2350'); }
   return g;
 }
 function textureDrapeau() { return toile(512, 300, x => { x.fillStyle = '#e8372c'; x.fillRect(0, 0, 512, 300); x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#1b2350'; x.font = '800 120px "Barlow Semi Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('ON TIENT !', 256, 238, 480); }); }
