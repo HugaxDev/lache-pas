@@ -6,6 +6,7 @@ import { PERSOS } from './acteurs.js';
 import { Son } from './son.js';
 import { ETAGE, SOMMET, nomRefuge, BIOMES } from './monde.js';
 import { borne, doux, mel } from './hasard.js';
+import qrcode from '../vendor/qrcode.js';
 import { ouvrirSalon, nouveauCode, codePropre, coder, decoder, estClaude } from './reseau.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -106,8 +107,9 @@ class Reseau {
     } else { this.tEnvoi -= dt; if (this.tEnvoi <= 0) { this.tEnvoi = 2; this.s.pousser(true); } }
   }
 }
+function dessinerQR(z, texte) { const q = qrcode(0, 'M'); q.addData(texte); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; z.innerHTML = `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><path fill="#fff" d="M-1-1h${n + 2}v${n + 2}h-${n + 2}z"/><path fill="#16204a" d="${d}"/></svg>`; }
 async function entrerSalon(code, creer) {
-  montrer('salon'); $('#code').textContent = code; $('#salon-etat').textContent = 'Connexion…'; $('#cordee').innerHTML = ''; $('#go').hidden = true; quitterSalon();
+  montrer('salon'); $('#code').textContent = code; dessinerQR($('#qr'), ADRESSE + '#salon-' + code); $('#salon-etat').textContent = 'Connexion…'; $('#cordee').innerHTML = ''; $('#go').hidden = true; quitterSalon();
   try { salon = await ouvrirSalon(code); } catch (e) { salon = null; montrer('ligne'); $('#ligne-info').textContent = e.message === 'plein' ? 'Cette cordée est déjà complète.' : 'Pas de réponse du serveur. Vérifie ta connexion et réessaie.'; return; }
   reseau = new Reseau(salon); if (creer) reseau.prendre(null); else setTimeout(() => { if (reseau && !reseau.porteur()) $('#salon-etat').textContent = 'Personne dans cette cordée pour l\'instant.'; }, 1800); if (!estClaude()) history.replaceState(null, '', location.pathname + '#salon-' + code); dessinerSalon();
 }
