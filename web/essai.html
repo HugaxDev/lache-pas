@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>html,body{margin:0;height:100%;background:#123}canvas{width:100%;height:100%;display:block}</style><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type=module>
+import {Vue} from './js/vue.js'; import {Partie} from './js/partie.js'; import {Robot} from './js/robot.js';
+const v=new Vue(document.getElementById('c')); await v.init(); window.v=v;
+window.scene=(alt,n=2,persos=['momo','zaza','rene','gigi'],graine=1003,duree=6)=>{ const r=Math.floor(alt/100); const p=new Partie({graine,n,depart:r}); const rs=p.g.map((_,i)=>new Robot(i,{adresse:.9,graine:3})); v.monter(p,persos.slice(0,n)); window.p=p; let k=0; const pas=(rendu)=>{ for(const q of rs) q.jouer(p); p.avancer(); for(const e of p.evts){ v.effet(e);} p.evts.length=0; p.g.forEach(a=>a.local=true); };
+ window.avance=(s)=>{ const m=Math.round(s*60); for(let i=0;i<m;i++){ pas(); if(i>m-60||i%6==0){ const dt=(i>m-60)?1/60:.1; const R=v.r.render; if(i<m-1) v.r.render=()=>{}; v.rendre(p.g,{brume:p.brume,dt,decal:.06}); v.r.render=R; } } return [p.t,p.altitude,p.g.map(a=>a.etat+' '+a.y.toFixed(1)),p.fini&&p.fini.raison]; }; return window.avance(duree); };
+window.pret=1;
+</script>
