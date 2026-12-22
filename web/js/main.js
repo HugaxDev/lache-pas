@@ -251,6 +251,6 @@ addEventListener('hashchange', () => { if (ecran === 'titre' || ecran === 'ligne
 
 (async () => {
   await Promise.all([vue.init(v => $('#charge i').style.width = Math.round(v * 100) + '%'), document.fonts.load('800 20px "Barlow Semi Condensed"').catch(() => { }), document.fonts.load('40px "Climate Crisis"').catch(() => { })]);
-  $$('[data-a=son]').forEach(b => b.dataset.muet = son.muet ? 1 : 0); accueil(); lienOuvert(); requestAnimationFrame(t => { avant = t; tour(t); }); document.body.classList.add('pret'); window.pret = 1;
+  vue.chauffer(new Partie({ graine: graineDuJour(JOUR), n: 2, depart: 1 })); $$('[data-a=son]').forEach(b => b.dataset.muet = son.muet ? 1 : 0); accueil(); lienOuvert(); requestAnimationFrame(t => { avant = t; tour(t); }); document.body.classList.add('pret'); window.pret = 1;
 })().catch(e => { console.error(e); $('#charge span').textContent = 'Le jeu n\'a pas pu se charger. Recharge la page.'; });
 window.LP = { get partie() { return partie; }, get ecran() { return ecran; }, get enquete() { return enquete; }, get reseau() { return reseau; }, get robots() { return robots; }, set robots(v) { robots = v; }, vue, son, avancerDe, Robot, commencer, doigts, clics, garder, lire, montrer };

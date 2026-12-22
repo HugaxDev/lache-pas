@@ -27,12 +27,18 @@ export async function charger(suivi = () => {}) {
     suivi(++fait / noms.length);
   })); return modeles;
 }
+// objets montrés une fois pendant le chargement : leurs programmes graphiques sont prêts avant de jouer
+export function echauffement() {
+  const g = new THREE.Group(); let i = 0; for (const n in modeles.decors) { const o = piece('decors', n); o.position.set((i % 5) * 2 - 4, Math.floor(i++ / 5) * 3 - 3, 0); g.add(o); }
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mGlace); g.add(b, panneau(0), panneau(5)); const m = piece('decors', 'mammouth'); m.traverse(q => { if (q.isMesh) q.material = mMammouth; }); g.add(m); return g;
+}
 export const piece = (lot, n) => { const o = modeles[lot][n].clone(); return o; };
 
 const gOeil = new THREE.SphereGeometry(1, 20, 14), gPup = new THREE.SphereGeometry(1, 14, 10), gSour = new THREE.CapsuleGeometry(.026, .13, 4, 10).rotateZ(Math.PI / 2), gBouche = new THREE.SphereGeometry(1, 20, 14);
 const gSourire = new THREE.TorusGeometry(.10, .017, 6, 16, Math.PI * .8).rotateZ(Math.PI * 1.1);
 const mOeil = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .25 }), mPup = new THREE.MeshStandardMaterial({ color: '#17121c', roughness: .15 }), mBouche = new THREE.MeshStandardMaterial({ color: '#4a1420', roughness: .6 }), mLangue = new THREE.MeshStandardMaterial({ color: '#ff6b7a', roughness: .5 }), mEclat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
 const mGlace = avecBord(new THREE.MeshStandardMaterial({ color: '#8fdcff', roughness: .08, transparent: true, opacity: .46, emissive: '#2a8fe0', emissiveIntensity: .25, depthWrite: false }), { k: 2.4, exp: 1.8 });
+const mMammouth = avecBord(new THREE.MeshStandardMaterial({ vertexColors: true, color: '#6fc4ff', roughness: .3, emissive: '#0b3f7a', emissiveIntensity: .5 }));
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), BAS = new THREE.Vector3(0, -1, 0);
 const amort = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -171,7 +177,7 @@ export class Objets {
     for (const b of T.boucs) { const o = piece('decors', 'bouc'); o.position.set(b.x, b.y, .45); o.scale.setScalar(.95); o.userData.s = 1; g.add(o); L.boucs.set(b.id, o); }
     for (const q of T.objets) { const o = piece('decors', q.type); o.position.set(q.x, q.y, 1.05); o.scale.setScalar(q.type === 'thermos' ? 1.35 : 1.35); g.add(o); L.objets.set(q.id, { o, q }); }
     const b = m.biome(T.y0 + 5); if (b === 3 || b === 5) for (let i = 0; i < 7; i++) { const x = m.centre(T.y0) + (hacher(T.k, i, 51) - .5) * 9, y = T.y0 + hacher(T.k, i, 52) * 20; if (m.champ(x, y) < .7) continue; const o = piece('decors', 'cristal'); o.position.set(x, y, .12); o.rotation.set(1.15, hacher(T.k, i, 53) * 6, 0); o.scale.setScalar(.7 + hacher(T.k, i, 54) * .9); g.add(o); }
-    if (T.k === 7) { for (let e = 0; e < 40; e++) { const y = T.y0 + 3 + hacher(e, 1, m.graine) * 13, x = m.centre(y) + (hacher(e, 2, m.graine) - .5) * 4; if (m.champ(x, y) > 1.3 && m.champ(x + 1.5, y) > .5 && m.champ(x - 1.5, y + 1.5) > .5) { const o = piece('decors', 'mammouth'); o.scale.setScalar(.92); o.position.set(x, y - 1, -.15); o.rotation.y = .25; o.traverse(q => { if (q.isMesh) { q.material = avecBord(new THREE.MeshStandardMaterial({ vertexColors: true, color: '#6fc4ff', roughness: .3, emissive: '#0b3f7a', emissiveIntensity: .5 })); } }); const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 18), mGlace); bl.position.set(x + .3, y + .55, .1); bl.scale.set(3.1, 2.1, 1.15); g.add(o, bl); break; } } }
+    if (T.k === 7) { for (let e = 0; e < 40; e++) { const y = T.y0 + 3 + hacher(e, 1, m.graine) * 13, x = m.centre(y) + (hacher(e, 2, m.graine) - .5) * 4; if (m.champ(x, y) > 1.3 && m.champ(x + 1.5, y) > .5 && m.champ(x - 1.5, y + 1.5) > .5) { const o = piece('decors', 'mammouth'); o.scale.setScalar(.92); o.position.set(x, y - 1, -.15); o.rotation.y = .25; o.traverse(q => { if (q.isMesh) { q.material = mMammouth; } }); const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 18), mGlace); bl.position.set(x + .3, y + .55, .1); bl.scale.set(3.1, 2.1, 1.15); g.add(o, bl); break; } } }
     this.scene.add(g); this.lots.set(T.k, L); return L;
   }
   refuge(g, c, L) {

@@ -131,7 +131,7 @@ export class Horizon {
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }` })); dome.renderOrder = -10; dome.frustumCulled = false; this.g.add(dome);
+      }` })); dome.renderOrder = 2; dome.frustumCulled = false; this.g.add(dome);
     // chaîne de montagnes : vrai relief éclairé
     const LX = 150, LZ = 46, larg = 420, prof = 190, G = new THREE.PlaneGeometry(larg, prof, LX, LZ); G.rotateX(-Math.PI / 2); const p = G.attributes.position, col = [];
     const cret = (x, z) => { let a = 0, f = .013, q = 1, t = 0; for (let i = 0; i < 6; i++) { const n = 1 - Math.abs(bruit(x * f + 31 * i, z * f * 1.25, 900 + i) * 2 - 1); a += n * n * q; t += q; f *= 2.05; q *= .48; } return a / t; };
@@ -141,10 +141,10 @@ export class Horizon {
     H.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     this.uf = { uBas: this.u.uBas, uMil: this.u.uMil };
     const mm = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }); mm.onBeforeCompile = s => { Object.assign(s.uniforms, this.uf); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=(modelViewMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform vec3 uBas; uniform vec3 uMil;').replace('#include <opaque_fragment>', 'float at=1.-exp(-max(-vW.z-70.,0.)*.0068); outgoingLight=mix(outgoingLight,mix(uBas,uMil,.45),clamp(at,0.,.93));\n#include <opaque_fragment>'); };
-    this.chaine = new THREE.Mesh(H, mm); this.chaine.frustumCulled = false; this.g.add(this.chaine);
+    this.chaine = new THREE.Mesh(H, mm); this.chaine.frustumCulled = false; this.chaine.renderOrder = 1; this.g.add(this.chaine);
     // mer de nuages
     const ng = new THREE.IcosahedronGeometry(1, 1), nm = new THREE.MeshLambertMaterial({ color: '#ffffff', fog: false, transparent: false }); nm.onBeforeCompile = s => { Object.assign(s.uniforms, this.uf); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBas; uniform vec3 uMil;').replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,uBas,.42);\n#include <opaque_fragment>'); };
-    const NB = 420; this.nuages = new THREE.InstancedMesh(ng, nm, NB); this.nuages.frustumCulled = false; const M = new THREE.Matrix4();
+    const NB = 420; this.nuages = new THREE.InstancedMesh(ng, nm, NB); this.nuages.frustumCulled = false; this.nuages.renderOrder = 1; const M = new THREE.Matrix4();
     for (let i = 0; i < NB; i++) { const j = Math.floor(i / 6), z = -95 - hacher(j, 1, 8) * 150, x = (hacher(j, 2, 8) - .5) * 300 + (hacher(i, 2, 9) - .5) * 26, s = 3.5 + hacher(i, 3, 8) * 7; M.compose(new THREE.Vector3(x, (hacher(i, 4, 8) - .5) * 5, z + (hacher(i, 5, 8) - .5) * 14), new THREE.Quaternion(), new THREE.Vector3(s * 1.25, s * .8, s)); this.nuages.setMatrixAt(i, M); }
     this.g.add(this.nuages);
   }

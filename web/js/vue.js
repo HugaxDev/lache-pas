@@ -1,7 +1,7 @@
 // Assemble le rendu : caméra, lumière, décor, acteurs. Ne connaît pas les règles, il montre des états.
 import * as THREE from 'three';
 import { Paroi, Horizon, Brume, ambiance, horloge, lum } from './decor.js';
-import { charger, Grimpeur3D, Corde, Particules, Neige, Objets, PERSOS } from './acteurs.js';
+import { charger, Grimpeur3D, Corde, Particules, Neige, Objets, PERSOS, echauffement } from './acteurs.js';
 import { borne, mel, doux } from './hasard.js';
 import { R } from './partie.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -9,7 +9,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class Vue {
   constructor(canvas) {
     this.canvas = canvas; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, 1, 900); this.cam.position.set(0, 6, 40); this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, 1, 900); this.cam.position.set(0, 6, 40); this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.1e6 / (innerWidth * innerHeight || 1))));
     this.soleil = new THREE.DirectionalLight('#fff', 3); this.soleil.castShadow = true; const s = this.soleil.shadow; s.mapSize.set(1024, 1024); s.camera.near = 1; s.camera.far = 70; s.camera.left = -13; s.camera.right = 13; s.camera.top = 17; s.camera.bottom = -17; s.bias = -.0012; s.normalBias = .045; this.scene.add(this.soleil, this.soleil.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#88a', 1.3); this.scene.add(this.hemi);
     this.feu = new THREE.PointLight('#ffb35a', 0, 16, 1.6); this.scene.add(this.feu);
@@ -20,6 +20,11 @@ export class Vue {
     const [roche, glace] = await Promise.all([tx('roche.jpg'), tx('glace.jpg'), charger(suivi)]); this.tx = { roche, glace };
     this.horizon = new Horizon(this.scene); this.brume = new Brume(this.scene); this.part = new Particules(this.scene); this.neige = new Neige(this.scene);
     this.points = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff', depthTest: false, transparent: true, opacity: .95 }), 64); this.points.renderOrder = 18; this.points.frustumCulled = false; this.points.count = 0; this.scene.add(this.points); for (let i = 0; i < 64; i++) this.points.setColorAt(i, new THREE.Color('#fff'));
+  }
+  // prépare tous les programmes graphiques et les textures pendant l'écran de chargement
+  chauffer(partie) {
+    const g = echauffement(), as = Object.keys(PERSOS).map((c, i) => { const a = new Grimpeur3D(this.scene, c, i); a.bloc.visible = a.trou.visible = a.langue.visible = true; a.g.position.set(i * 2 - 4, 4, 1); a.jauge.visible = true; return a; }); this.monter(partie, ['momo', 'zaza']); g.position.y = this.cy; this.scene.add(g); this.points.count = 1; const cull = []; g.traverse(o => { cull.push([o, o.frustumCulled]); o.frustumCulled = false; });
+    this.rendre(partie.g, { brume: this.cy - 6, dt: 1 / 60 }); this.points.count = 1; this.r.render(this.scene, this.cam); this.scene.remove(g); as.forEach(a => a.retirer()); this.demonter();
   }
   taille() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; if (w === this.w && h === this.h && this.dprv === this.dpr) return; this.w = w; this.h = h; this.dprv = this.dpr; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
