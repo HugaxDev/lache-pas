@@ -10,13 +10,13 @@ export default {
     if (m) { if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 }); return env.SALONS.get(env.SALONS.idFromName(m[1])).fetch(req); }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Méthode refusée', { status: 405 });
     if (env.ASSETS) return env.ASSETS.fetch(req); // en local
-    // Version en ligne : l'identifiant du commit est rangé dans KV sous « version ».
-    let sha = await env.FICHIERS.get('version', { cacheTtl: 60 }), p = decodeURIComponent(url.pathname); const v = p.match(/^\/v\/([0-9a-f]{40})(\/.*)$/);
+    // Version en ligne : la variable VERSION contient l'identifiant complet du commit à servir.
+    let sha = env.VERSION, p = decodeURIComponent(url.pathname); const v = p.match(/^\/v\/([0-9a-f]{40})(\/.*)$/);
     if (v) { sha = v[1]; p = v[2]; } if (p === '/') p = '/index.html'; if (!sha || p.includes('..') || !/^\/[\w\-./]+$/.test(p) || p.endsWith('/')) return introuvable();
     const cle = sha + p, garde = new Request('https://jeu.interne/' + cle); let r = await caches.default.match(garde);
     if (!r) {
-      let corps = await env.FICHIERS.get(cle, 'arrayBuffer');
-      if (!corps) { const g = await fetch(DEPOT + sha + '/web' + p); if (g.status === 404) return introuvable(); if (!g.ok) return new Response('Réessaie dans un instant', { status: 503, headers: { 'Retry-After': '5' } }); corps = await g.arrayBuffer(); ctx.waitUntil(env.FICHIERS.put(cle, corps, { expirationTtl: 60 * 60 * 24 * 180 })); }
+      let corps = null; try { corps = await env.FICHIERS.get(cle, 'arrayBuffer'); } catch { }
+      if (!corps) { const g = await fetch(DEPOT + sha + '/web' + p); if (g.status === 404) return introuvable(); if (!g.ok) return new Response('Réessaie dans un instant', { status: 503, headers: { 'Retry-After': '5' } }); corps = await g.arrayBuffer(); ctx.waitUntil(env.FICHIERS.put(cle, corps, { expirationTtl: 60 * 60 * 24 * 180 }).catch(() => { })); }
       r = new Response(corps, { headers: { 'Content-Type': TYPES[p.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } }); ctx.waitUntil(caches.default.put(garde, r.clone()));
     }
     if (p !== '/index.html') return v ? r : new Response(r.body, { headers: { ...Object.fromEntries(r.headers), 'Cache-Control': 'public, max-age=3600' } });
