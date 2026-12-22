@@ -108,6 +108,7 @@
 <div id="toast" role="status"></div><div id="lien" hidden>Connexion perdue, on se raccroche…</div>
 <div id="charge"><b>Lâche pas !</b><div><i></i></div><span>On installe la montagne…</span></div>
 <noscript>Ce jeu a besoin de JavaScript.</noscript>
+<script>addEventListener('error',function(e){if(window.pret)return;var m=e.message||(e.target&&e.target.src?'fichier manquant : '+e.target.src.split('/').pop():'');document.querySelector('#charge span').textContent=/webgl/i.test(m)?'Ce navigateur ne peut pas afficher la 3D. Essaie Safari ou Chrome sur ton téléphone.':'Le jeu ne se charge pas. Recharge la page. ('+m.slice(0,90)+')'},true)</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
